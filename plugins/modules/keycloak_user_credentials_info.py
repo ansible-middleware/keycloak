@@ -24,6 +24,8 @@ description:
     at U(https://www.keycloak.org/docs-api/latest/rest-api/index.html).
 
 options:
+  auth_username:
+    aliases: []
   realm:
     type: str
     description:
@@ -104,6 +106,8 @@ def main():
         user_id=dict(type="str"),
     )
     argument_spec.update(meta_args)
+    # "username" is an alias of auth_username by default and would clash with the username option
+    argument_spec["auth_username"]["aliases"] = []
 
     module = AnsibleModule(
         argument_spec=argument_spec,

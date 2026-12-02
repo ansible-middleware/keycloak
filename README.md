@@ -88,6 +88,7 @@ All Keycloak administration modules from `community.general` are provided in thi
 * `keycloak_realm_users_info`: retrieve users from a realm.
 * `keycloak_role`: manage realm and client roles.
 * `keycloak_user`: manage users (create/update/delete).
+* `keycloak_user_credentials_info`: retrieve the credentials of a user.
 * `keycloak_user_execute_actions_email`: trigger execute-actions emails for users.
 * `keycloak_user_federation`: manage user federation providers (for example LDAP/AD).
 * `keycloak_user_rolemapping`: manage user role mappings.

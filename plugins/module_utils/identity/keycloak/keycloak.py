@@ -87,6 +87,7 @@ URL_CLIENT_GROUP_ROLEMAPPINGS_COMPOSITE = (
 
 URL_USERS = "{url}/admin/realms/{realm}/users"
 URL_USER = "{url}/admin/realms/{realm}/users/{id}"
+URL_USER_CREDENTIALS = "{url}/admin/realms/{realm}/users/{id}/credentials"
 URL_USER_ROLE_MAPPINGS = "{url}/admin/realms/{realm}/users/{id}/role-mappings"
 URL_USER_REALM_ROLE_MAPPINGS = "{url}/admin/realms/{realm}/users/{id}/role-mappings/realm"
 URL_USER_CLIENTS_ROLE_MAPPINGS = "{url}/admin/realms/{realm}/users/{id}/role-mappings/clients"
@@ -1117,6 +1118,23 @@ class KeycloakAPI:
             )
         except Exception as e:
             self.fail_request(e, msg=f"Could not obtain the user for realm {realm} and username {username}: {e}")
+
+    def get_user_credentials(self, user_id, realm: str = "master") -> list[dict[str, t.Any]]:
+        """Obtain the credentials of a user
+
+        :param user_id: ID of the user
+        :param realm: realm id
+        :return: list of credential representations
+        """
+        credentials_url = URL_USER_CREDENTIALS.format(url=self.baseurl, realm=realm, id=user_id)
+        try:
+            return self._request_and_deserialize(credentials_url, method="GET")
+        except ValueError as e:
+            self.module.fail_json(
+                msg=f"API returned incorrect JSON when trying to obtain the credentials of user {user_id} in realm {realm}: {e}"
+            )
+        except Exception as e:
+            self.fail_request(e, msg=f"Could not obtain the credentials of user {user_id} in realm {realm}: {e}")
 
     def get_realm_users(self, realm: str = "master") -> list[dict[str, t.Any]]:
         """Obtain list of users from the realm

@@ -1,0 +1,51 @@
+---
+- name: Create user with a password and one without credentials
+  middleware_automation.keycloak.keycloak_user:
+    username: "{{ item.name }}"
+    realm: "{{ ephemeral_realm }}"
+    credentials: "{{ item.credentials }}"
+    state: present
+  loop:
+    - name: credinfouser
+      credentials:
+        - type: password
+          value: "S3cretPassw0rd!"
+          temporary: false
+    - name: credinfonopass
+      credentials: []
+  register: cred_users
+
+- name: Get credentials by username
+  middleware_automation.keycloak.keycloak_user_credentials_info:
+    realm: "{{ ephemeral_realm }}"
+    username: credinfouser
+  register: cred_by_name
+
+- name: Get credentials by user id
+  middleware_automation.keycloak.keycloak_user_credentials_info:
+    realm: "{{ ephemeral_realm }}"
+    user_id: "{{ cred_users.results[0].end_state.id }}"
+  register: cred_by_id
+
+- name: Get credentials of user without credentials
+  middleware_automation.keycloak.keycloak_user_credentials_info:
+    realm: "{{ ephemeral_realm }}"
+    username: credinfonopass
+  register: cred_empty
+
+- name: Get credentials of missing user
+  middleware_automation.keycloak.keycloak_user_credentials_info:
+    realm: "{{ ephemeral_realm }}"
+    username: does-not-exist
+  register: cred_missing
+  failed_when: false
+
+- name: Assert results
+  ansible.builtin.assert:
+    that:
+      - cred_by_name is not changed
+      - cred_by_name.credentials | length == 1
+      - cred_by_name.credentials[0].type == 'password'
+      - cred_by_id.credentials == cred_by_name.credentials
+      - cred_empty.credentials | length == 0
+      - cred_missing is failed

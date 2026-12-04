@@ -58,6 +58,7 @@
       - keycloak_realm_users_info
       - keycloak_role
       - keycloak_user
+      - keycloak_user_credentials_info
       - keycloak_user_execute_actions_email
       - keycloak_user_federation
       - keycloak_user_rolemapping
@@ -311,6 +312,10 @@
         - name: keycloak_realm_users_info - multi-user and group membership
           ansible.builtin.include_tasks:
             file: keycloak_realm_users_info/verify.yml
+
+        - name: keycloak_user_credentials_info - credentials of a user
+          ansible.builtin.include_tasks:
+            file: keycloak_user_credentials_info/verify.yml
 
         - name: keycloak_user_rolemapping - service account role mapping
           ansible.builtin.include_tasks:

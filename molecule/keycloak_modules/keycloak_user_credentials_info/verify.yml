@@ -9,9 +9,9 @@
     - name: credinfouser
       credentials:
         - type: password
-          value: "S3cretPassw0rd!"
+          value: "Password!"
           temporary: false
-    - name: credinfonopass
+    - name: credential_info_no_password
       credentials: []
   register: cred_users
 
@@ -30,7 +30,7 @@
 - name: Get credentials of user without credentials
   middleware_automation.keycloak.keycloak_user_credentials_info:
     realm: "{{ ephemeral_realm }}"
-    username: credinfonopass
+    username: credential_info_no_password
   register: cred_empty
 
 - name: Get credentials of missing user

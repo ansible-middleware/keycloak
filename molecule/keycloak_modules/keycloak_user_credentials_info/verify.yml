@@ -38,7 +38,7 @@
     realm: "{{ ephemeral_realm }}"
     username: does-not-exist
   register: cred_missing
-  failed_when: false
+  ignore_errors: true
 
 - name: Assert results
   ansible.builtin.assert:

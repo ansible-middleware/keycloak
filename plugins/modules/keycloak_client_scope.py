@@ -83,9 +83,9 @@ options:
         description:
             - A list of protocol mappers to associate with the client scope.
             - Each mapper is a dict with the keys C(name), C(protocol), C(protocolMapper), and C(config).
+            - See O(protocol_mappers_behavior) for how this behaves when updating an existing client scope.
         aliases:
             - protocolMappers
-        default: []
         suboptions:
             name:
                 type: str
@@ -110,6 +110,23 @@ options:
                 description:
                     - Configuration for the protocol mapper.
 
+    protocol_mappers_behavior:
+        description:
+            - Determine how O(protocol_mappers) behave when updating an existing client scope.
+            - V(subset) adds missing protocol mappers and updates existing ones, but does not remove any
+              additional mappers.
+            - V(exact) makes the protocol mappers exactly as specified, adding, updating, and removing
+              mappers as needed. O(protocol_mappers) is required when using V(exact). Passing an empty
+              list with V(exact) removes every protocol mapper from the client scope.
+        choices:
+            - subset
+            - exact
+        aliases:
+            - protocolMappersBehavior
+        default: subset
+        type: str
+        version_added: "3.2.0"
+
 extends_documentation_fragment:
     - middleware_automation.keycloak.keycloak
     - middleware_automation.keycloak.actiongroup_keycloak
@@ -130,6 +147,29 @@ EXAMPLES = '''
     name: my-client-scope
     description: "A custom client scope"
     protocol: openid-connect
+    protocol_mappers:
+      - name: email
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        config:
+          user.attribute: email
+          claim.name: email
+          jsonType.label: String
+          id.token.claim: "true"
+          access.token.claim: "true"
+          userinfo.token.claim: "true"
+    state: present
+  delegate_to: localhost
+
+- name: Replace protocol mappers exactly as specified
+  middleware_automation.keycloak.keycloak_client_scope:
+    auth_keycloak_url: http://localhost:8080
+    auth_realm: master
+    auth_username: admin
+    auth_password: password
+    realm: TestRealm
+    name: my-client-scope
+    protocol_mappers_behavior: exact
     protocol_mappers:
       - name: email
         protocol: openid-connect
@@ -189,6 +229,64 @@ from ansible_collections.middleware_automation.keycloak.plugins.module_utils.ide
 from ansible.module_utils.basic import AnsibleModule
 
 
+def _normalize_mapper_config(config):
+    """Normalize protocol mapper config values for comparison."""
+    if not config:
+        return {}
+    return {str(key): str(value).lower() if isinstance(value, bool) else str(value) for key, value in config.items()}
+
+
+def _mapper_rep(mapper, default_protocol):
+    return {
+        'name': mapper['name'],
+        'protocol': mapper.get('protocol') or default_protocol,
+        'protocolMapper': mapper['protocolMapper'],
+        'config': mapper['config'],
+    }
+
+
+def _mapper_needs_update(existing, desired):
+    if existing.get('protocol') != desired.get('protocol'):
+        return True
+    if existing.get('protocolMapper') != desired.get('protocolMapper'):
+        return True
+    # Only compare keys provided by the user; Keycloak may add extra defaults.
+    existing_config = _normalize_mapper_config(existing.get('config'))
+    desired_config = _normalize_mapper_config(desired.get('config'))
+    return any(existing_config.get(key) != value for key, value in desired_config.items())
+
+
+def _sync_protocol_mappers(kc, module, result, scope_id, protocol, protocol_mappers, protocol_mappers_behavior, realm):
+    """Create/update/delete protocol mappers for an existing client scope."""
+    if protocol_mappers is None and protocol_mappers_behavior != 'exact':
+        return
+
+    existing_mappers = kc.get_client_scope_protocolmappers(scope_id, realm=realm) or []
+    existing_by_name = {mapper['name']: mapper for mapper in existing_mappers}
+    desired_mappers = protocol_mappers or []
+    desired_names = {mapper['name'] for mapper in desired_mappers}
+
+    for mapper in desired_mappers:
+        desired = _mapper_rep(mapper, protocol)
+        existing = existing_by_name.get(desired['name'])
+        if existing is None:
+            result['changed'] = True
+            if not module.check_mode:
+                kc.create_client_scope_protocolmapper(scope_id, desired, realm=realm)
+        elif _mapper_needs_update(existing, desired):
+            result['changed'] = True
+            if not module.check_mode:
+                desired['id'] = existing['id']
+                kc.update_client_scope_protocolmapper(scope_id, desired, realm=realm)
+
+    if protocol_mappers_behavior == 'exact':
+        for mapper in existing_mappers:
+            if mapper['name'] not in desired_names:
+                result['changed'] = True
+                if not module.check_mode:
+                    kc.delete_client_scope_protocolmapper(scope_id, mapper['id'], realm=realm)
+
+
 def main():
     argument_spec = keycloak_argument_spec()
 
@@ -206,7 +304,13 @@ def main():
         realm=dict(type='str', default='master'),
         protocol=dict(type='str', default='openid-connect', choices=['openid-connect', 'saml']),
         attributes=dict(type='dict'),
-        protocol_mappers=dict(type='list', default=[], options=mapper_spec, elements='dict', aliases=['protocolMappers']),
+        protocol_mappers=dict(type='list', options=mapper_spec, elements='dict', aliases=['protocolMappers']),
+        protocol_mappers_behavior=dict(
+            type='str',
+            aliases=['protocolMappersBehavior'],
+            choices=['subset', 'exact'],
+            default='subset',
+        ),
     )
 
     argument_spec.update(meta_args)
@@ -220,6 +324,7 @@ def main():
                            ),
                            required_together=([["auth_username", "auth_password"]]),
                            required_by={"refresh_token": "auth_realm"},
+                           required_if=[("protocol_mappers_behavior", "exact", ["protocol_mappers"])],
                            mutually_exclusive=[["token", "auth_realm"], ["token", "auth_username"], ["token", "auth_password"]])
 
     result = dict(changed=False, msg='', diff={}, end_state={})
@@ -238,6 +343,7 @@ def main():
     description = module.params.get('description')
     attributes = module.params.get('attributes')
     protocol_mappers = module.params.get('protocol_mappers')
+    protocol_mappers_behavior = module.params.get('protocol_mappers_behavior')
 
     before_scope = kc.get_client_scope_by_name(name, realm=realm)
 
@@ -266,7 +372,12 @@ def main():
     if not before_scope:
         result['changed'] = True
         if module._diff:
-            result['diff'] = dict(before='', after=scope_rep)
+            after_preview = dict(scope_rep)
+            if protocol_mappers:
+                after_preview['protocolMappers'] = [
+                    _mapper_rep(mapper, protocol) for mapper in protocol_mappers
+                ]
+            result['diff'] = dict(before='', after=after_preview)
         if module.check_mode:
             module.exit_json(**result)
 
@@ -275,13 +386,11 @@ def main():
 
         if protocol_mappers:
             for mapper in protocol_mappers:
-                mapper_rep = {
-                    'name': mapper['name'],
-                    'protocol': mapper.get('protocol', protocol),
-                    'protocolMapper': mapper['protocolMapper'],
-                    'config': mapper['config'],
-                }
-                kc.create_client_scope_protocolmapper(after_scope['id'], mapper_rep, realm=realm)
+                kc.create_client_scope_protocolmapper(
+                    after_scope['id'],
+                    _mapper_rep(mapper, protocol),
+                    realm=realm,
+                )
             after_scope = kc.get_client_scope_by_name(name, realm=realm)
 
         result['end_state'] = after_scope
@@ -303,25 +412,27 @@ def main():
             scope_rep['id'] = before_scope['id']
             if module._diff:
                 result['diff'] = dict(before=before_scope, after=scope_rep)
-            if module.check_mode:
-                module.exit_json(**result)
-            kc.update_client_scope(scope_rep, realm=realm)
+            if not module.check_mode:
+                kc.update_client_scope(scope_rep, realm=realm)
 
-        if protocol_mappers:
-            existing_mappers = kc.get_client_scope_protocolmappers(before_scope['id'], realm=realm)
-            existing_mapper_names = {m['name'] for m in existing_mappers}
+        _sync_protocol_mappers(
+            kc,
+            module,
+            result,
+            before_scope['id'],
+            protocol,
+            protocol_mappers,
+            protocol_mappers_behavior,
+            realm,
+        )
 
-            for mapper in protocol_mappers:
-                if mapper['name'] not in existing_mapper_names:
-                    result['changed'] = True
-                    if not module.check_mode:
-                        mapper_rep = {
-                            'name': mapper['name'],
-                            'protocol': mapper.get('protocol', protocol),
-                            'protocolMapper': mapper['protocolMapper'],
-                            'config': mapper['config'],
-                        }
-                        kc.create_client_scope_protocolmapper(before_scope['id'], mapper_rep, realm=realm)
+        if module.check_mode:
+            result['end_state'] = before_scope
+            if result['changed']:
+                result['msg'] = "Client scope {name} would be updated".format(name=name)
+            else:
+                result['msg'] = "No changes required to client scope {name}".format(name=name)
+            module.exit_json(**result)
 
         after_scope = kc.get_client_scope_by_name(name, realm=realm)
         result['end_state'] = after_scope

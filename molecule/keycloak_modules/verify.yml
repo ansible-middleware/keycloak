@@ -304,6 +304,10 @@
           ansible.builtin.include_tasks:
             file: keycloak_group_rolemapping/verify.yml
 
+        - name: keycloak_client_scope - protocol mapper subset/exact behavior
+          ansible.builtin.include_tasks:
+            file: keycloak_client_scope/verify.yml
+
         - name: keycloak_client_scope_type - realm and client scope types
           ansible.builtin.include_tasks:
             file: keycloak_client_scope_type/verify.yml

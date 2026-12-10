@@ -1439,29 +1439,26 @@ class KeycloakAPI:
             self.fail_request(e, msg=f"Unable to delete client scope {cid}: {e}")
 
     def get_client_scope_protocolmappers(self, cid, realm: str = "master"):
-        """Fetch the name and ID of all client scopes on the Keycloak server.
-
-        To fetch the full data of the group, make a subsequent call to
-        get_client_scope_by_client_scope_id, passing in the ID of the group you wish to return.
+        """Fetch all protocol mappers in the client scope.
 
         :param cid: id of client scope (not name).
         :param realm: Realm in which the client scope resides; default 'master'.
-        :return The protocolmappers of this realm (default "master")
+        :return The protocolmappers of this client scope
         """
         protocolmappers_url = URL_CLIENT_SCOPE_PROTOCOLMAPPERS.format(id=cid, url=self.baseurl, realm=realm)
         try:
             return self._request_and_deserialize(protocolmappers_url, method="GET")
         except Exception as e:
-            self.fail_request(e, msg=f"Could not fetch list of protocolmappers in realm {realm}: {e}")
+            self.fail_request(
+                e, msg=f"Could not fetch list of protocolmappers for client scope {cid} in realm {realm}: {e}"
+            )
 
     def get_client_scope_protocolmapper_by_protocolmapperid(self, pid, cid, realm: str = "master"):
-        """Fetch a keycloak client scope from the provided realm using the client scope's unique ID.
+        """Fetch a protocol mapper from a client scope using the mapper's unique ID.
 
-        If the client scope does not exist, None is returned.
+        If the protocol mapper does not exist, None is returned.
 
-        gid is a UUID provided by the Keycloak API
-
-        :param cid: UUID of the protocolmapper to be returned
+        :param pid: UUID of the protocolmapper to be returned
         :param cid: UUID of the client scope to be returned
         :param realm: Realm in which the client scope resides; default 'master'.
         """
@@ -1478,13 +1475,13 @@ class KeycloakAPI:
             self.module.fail_json(msg=f"Could not fetch protocolmapper {cid} in realm {realm}: {e}")
 
     def get_client_scope_protocolmapper_by_name(self, cid, name, realm: str = "master"):
-        """Fetch a keycloak client scope within a realm based on its name.
+        """Fetch a protocol mapper within a client scope based on its name.
 
-        The Keycloak API does not allow filtering of the client scopes resource by name.
-        As a result, this method first retrieves the entire list of client scopes - name and ID -
-        then performs a second query to fetch the group.
+        The Keycloak API does not allow filtering of the protocol mappers resource by name.
+        As a result, this method first retrieves the entire list of protocol mappers,
+        then performs a second query to fetch the mapper details.
 
-        If the client scope does not exist, None is returned.
+        If the protocol mapper does not exist, None is returned.
         :param cid: Id of the client scope (not name).
         :param name: Name of the protocolmapper to fetch.
         :param realm: Realm in which the client scope resides; default 'master'
@@ -1516,8 +1513,8 @@ class KeycloakAPI:
         except Exception as e:
             self.fail_request(e, msg=f"Could not create protocolmapper {mapper_rep['name']} in realm {realm}: {e}")
 
-    def update_client_scope_protocolmappers(self, cid, mapper_rep, realm: str = "master"):
-        """Update an existing client scope.
+    def update_client_scope_protocolmapper(self, cid, mapper_rep, realm: str = "master"):
+        """Update an existing protocol mapper on a client scope.
 
         :param cid: Id of the client scope.
         :param mapper_rep: A ProtocolMapperRepresentation of the updated protocolmapper.
@@ -1533,6 +1530,26 @@ class KeycloakAPI:
         except Exception as e:
             self.fail_request(
                 e, msg=f"Could not update protocolmappers for client scope {mapper_rep} in realm {realm}: {e}"
+            )
+
+    def update_client_scope_protocolmappers(self, cid, mapper_rep, realm: str = "master"):
+        """Compatibility alias for update_client_scope_protocolmapper."""
+        return self.update_client_scope_protocolmapper(cid, mapper_rep, realm=realm)
+
+    def delete_client_scope_protocolmapper(self, cid, pid, realm: str = "master"):
+        """Delete an existing protocol mapper from a client scope.
+
+        :param cid: UUID of the client scope
+        :param pid: UUID of the protocolmapper to be deleted
+        :param realm: Realm in which the client scope resides; default 'master'
+        :return HTTPResponse object on success
+        """
+        protocolmapper_url = URL_CLIENT_SCOPE_PROTOCOLMAPPER.format(url=self.baseurl, realm=realm, id=cid, mapper_id=pid)
+        try:
+            return self._request(protocolmapper_url, method="DELETE")
+        except Exception as e:
+            self.fail_request(
+                e, msg=f"Could not delete protocolmapper {pid} for client scope {cid} in realm {realm}: {e}"
             )
 
     def get_default_client_scopes(self, realm, client_id=None):

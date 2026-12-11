@@ -1,0 +1,143 @@
+---
+- name: Reset protocol mapper test scope
+  middleware_automation.keycloak.keycloak_client_scope:
+    realm: "{{ target_realm }}"
+    name: "{{ scope }}"
+    protocol_mappers: []
+    protocol_mappers_behavior: exact
+
+- name: Add protocol mappers with subset behavior
+  middleware_automation.keycloak.keycloak_client_scope:
+    realm: "{{ target_realm }}"
+    name: "{{ scope }}"
+    protocol_mappers:
+      - name: molecule-email-mapper
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        config:
+          user.attribute: email
+          claim.name: email
+          jsonType.label: String
+          id.token.claim: "true"
+          access.token.claim: "true"
+          userinfo.token.claim: "true"
+      - name: molecule-username-mapper
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        config:
+          user.attribute: username
+          claim.name: username
+          jsonType.label: String
+          id.token.claim: "true"
+          access.token.claim: "true"
+          userinfo.token.claim: "true"
+  register: client_scope_mappers_created
+
+- name: Assert requested protocol mappers were created
+  ansible.builtin.assert:
+    that:
+      - client_scope_mappers_created is changed
+      - client_scope_mappers_created.end_state.protocolMappers | length == 2
+
+- name: Update one mapper while retaining unrequested mapper by default
+  middleware_automation.keycloak.keycloak_client_scope:
+    realm: "{{ target_realm }}"
+    name: "{{ scope }}"
+    protocol_mappers:
+      - name: molecule-email-mapper
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        config:
+          user.attribute: email
+          claim.name: emailAddress
+          jsonType.label: String
+          id.token.claim: "true"
+          access.token.claim: "true"
+          userinfo.token.claim: "true"
+  register: client_scope_mapper_updated
+
+- name: Assert subset behavior updates requested mapper and retains extra mapper
+  ansible.builtin.assert:
+    that:
+      - client_scope_mapper_updated is changed
+      - client_scope_mapper_updated.end_state.protocolMappers | length == 2
+      - >-
+        'molecule-username-mapper' in
+        (client_scope_mapper_updated.end_state.protocolMappers | map(attribute='name') | list)
+      - >-
+        (client_scope_mapper_updated.end_state.protocolMappers
+        | selectattr('name', 'equalto', 'molecule-email-mapper') | first).config['claim.name'] == 'emailAddress'
+
+- name: Reapply same mapper configuration
+  middleware_automation.keycloak.keycloak_client_scope:
+    realm: "{{ target_realm }}"
+    name: "{{ scope }}"
+    protocol_mappers:
+      - name: molecule-email-mapper
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        config:
+          user.attribute: email
+          claim.name: emailAddress
+          jsonType.label: String
+          id.token.claim: "true"
+          access.token.claim: "true"
+          userinfo.token.claim: "true"
+  register: client_scope_mapper_idempotent
+
+- name: Assert mapper update is idempotent
+  ansible.builtin.assert:
+    that:
+      - client_scope_mapper_idempotent is not changed
+
+- name: Reconcile exact mapper set
+  middleware_automation.keycloak.keycloak_client_scope:
+    realm: "{{ target_realm }}"
+    name: "{{ scope }}"
+    protocol_mappers_behavior: exact
+    protocol_mappers:
+      - name: molecule-email-mapper
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        config:
+          user.attribute: email
+          claim.name: emailAddress
+          jsonType.label: String
+          id.token.claim: "true"
+          access.token.claim: "true"
+          userinfo.token.claim: "true"
+  register: client_scope_mappers_pruned
+
+- name: Assert exact behavior removes unrequested mapper
+  ansible.builtin.assert:
+    that:
+      - client_scope_mappers_pruned is changed
+      - client_scope_mappers_pruned.end_state.protocolMappers | length == 1
+      - client_scope_mappers_pruned.end_state.protocolMappers[0].name == 'molecule-email-mapper'
+
+- name: Remove all protocol mappers with an empty exact list
+  middleware_automation.keycloak.keycloak_client_scope:
+    realm: "{{ target_realm }}"
+    name: "{{ scope }}"
+    protocol_mappers_behavior: exact
+    protocol_mappers: []
+  register: client_scope_mappers_removed
+
+- name: Assert exact empty list removes all protocol mappers
+  ansible.builtin.assert:
+    that:
+      - client_scope_mappers_removed is changed
+      - client_scope_mappers_removed.end_state.protocolMappers | default([]) | length == 0
+
+- name: Reapply empty exact mapper list
+  middleware_automation.keycloak.keycloak_client_scope:
+    realm: "{{ target_realm }}"
+    name: "{{ scope }}"
+    protocol_mappers_behavior: exact
+    protocol_mappers: []
+  register: client_scope_empty_mappers_idempotent
+
+- name: Assert empty exact mapper list is idempotent
+  ansible.builtin.assert:
+    that:
+      - client_scope_empty_mappers_idempotent is not changed

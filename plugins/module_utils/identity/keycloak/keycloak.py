@@ -1535,6 +1535,23 @@ class KeycloakAPI:
                 e, msg=f"Could not update protocolmappers for client scope {mapper_rep} in realm {realm}: {e}"
             )
 
+    def delete_client_scope_protocolmapper(self, cid, pid, realm: str = "master"):
+        """Delete a protocolmapper from a client scope.
+
+        :param cid: UUID of the client scope.
+        :param pid: UUID of the protocolmapper to be deleted.
+        :return HTTPResponse object on success.
+        """
+        protocolmapper_url = URL_CLIENT_SCOPE_PROTOCOLMAPPER.format(
+            url=self.baseurl, realm=realm, id=cid, mapper_id=pid
+        )
+        try:
+            return self._request(protocolmapper_url, method="DELETE")
+        except Exception as e:
+            self.fail_request(
+                e, msg=f"Could not delete protocolmapper {pid} from client scope {cid} in realm {realm}: {e}"
+            )
+
     def get_default_client_scopes(self, realm, client_id=None):
         """Fetch the name and ID of all client scopes on the Keycloak server.
 

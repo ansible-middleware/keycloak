@@ -110,6 +110,21 @@ options:
                 description:
                     - Configuration for the protocol mapper.
 
+    protocol_mappers_behavior:
+        type: str
+        description:
+            - Determines how O(protocol_mappers) are managed when updating an existing client scope.
+            - O(subset) adds or updates the requested mappers without removing other mappers.
+            - >-
+              O(exact) makes the scope's protocol mappers match the requested list, adding, updating, and removing
+              as needed.
+        choices:
+            - subset
+            - exact
+        default: subset
+        aliases:
+            - protocolMappersBehavior
+
 extends_documentation_fragment:
     - middleware_automation.keycloak.keycloak
     - middleware_automation.keycloak.actiongroup_keycloak
@@ -207,6 +222,9 @@ def main():
         protocol=dict(type='str', default='openid-connect', choices=['openid-connect', 'saml']),
         attributes=dict(type='dict'),
         protocol_mappers=dict(type='list', default=[], options=mapper_spec, elements='dict', aliases=['protocolMappers']),
+        protocol_mappers_behavior=dict(
+            type='str', default='subset', choices=['subset', 'exact'], aliases=['protocolMappersBehavior']
+        ),
     )
 
     argument_spec.update(meta_args)
@@ -237,7 +255,8 @@ def main():
     protocol = module.params.get('protocol')
     description = module.params.get('description')
     attributes = module.params.get('attributes')
-    protocol_mappers = module.params.get('protocol_mappers')
+    protocol_mappers = module.params.get('protocol_mappers') or []
+    protocol_mappers_behavior = module.params.get('protocol_mappers_behavior')
 
     before_scope = kc.get_client_scope_by_name(name, realm=realm)
 
@@ -307,21 +326,41 @@ def main():
                 module.exit_json(**result)
             kc.update_client_scope(scope_rep, realm=realm)
 
-        if protocol_mappers:
+        if protocol_mappers or protocol_mappers_behavior == 'exact':
             existing_mappers = kc.get_client_scope_protocolmappers(before_scope['id'], realm=realm)
-            existing_mapper_names = {m['name'] for m in existing_mappers}
+            existing_mappers_by_name = {mapper['name']: mapper for mapper in existing_mappers}
+            desired_mapper_names = {mapper['name'] for mapper in protocol_mappers}
 
             for mapper in protocol_mappers:
-                if mapper['name'] not in existing_mapper_names:
+                mapper_rep = {
+                    'name': mapper['name'],
+                    'protocol': mapper.get('protocol', protocol),
+                    'protocolMapper': mapper['protocolMapper'],
+                    'config': mapper['config'],
+                }
+                existing_mapper = existing_mappers_by_name.get(mapper['name'])
+
+                if existing_mapper is None:
                     result['changed'] = True
                     if not module.check_mode:
-                        mapper_rep = {
-                            'name': mapper['name'],
-                            'protocol': mapper.get('protocol', protocol),
-                            'protocolMapper': mapper['protocolMapper'],
-                            'config': mapper['config'],
-                        }
                         kc.create_client_scope_protocolmapper(before_scope['id'], mapper_rep, realm=realm)
+                elif any(
+                    existing_mapper.get(key) != mapper_rep[key]
+                    for key in ('protocol', 'protocolMapper', 'config')
+                ):
+                    result['changed'] = True
+                    if not module.check_mode:
+                        mapper_rep['id'] = existing_mapper['id']
+                        kc.update_client_scope_protocolmappers(before_scope['id'], mapper_rep, realm=realm)
+
+            if protocol_mappers_behavior == 'exact':
+                for existing_mapper in existing_mappers:
+                    if existing_mapper['name'] not in desired_mapper_names:
+                        result['changed'] = True
+                        if not module.check_mode:
+                            kc.delete_client_scope_protocolmapper(
+                                before_scope['id'], existing_mapper['id'], realm=realm
+                            )
 
         after_scope = kc.get_client_scope_by_name(name, realm=realm)
         result['end_state'] = after_scope

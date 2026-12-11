@@ -1134,7 +1134,9 @@ class KeycloakAPI:
                 msg=f"API returned incorrect JSON when trying to obtain the credentials of user {uid} in realm {realm}: {e}"
             )
         except Exception as e:
-            self.fail_request(e, msg=f"Could not obtain the credentials of user {uid} in realm {realm}: {e}")
+            self.fail_request(
+                e, msg=f"Could not obtain the credentials of user {uid} in realm {realm}. Please check that the user with id {uid} exists. : {e}"
+            )
 
     def get_realm_users(self, realm: str = "master") -> list[dict[str, t.Any]]:
         """Obtain list of users from the realm

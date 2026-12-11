@@ -34,6 +34,7 @@ action_groups:
     - keycloak_realm_users_info
     - keycloak_role
     - keycloak_user
+    - keycloak_user_credentials_info
     - keycloak_user_federation
     - keycloak_user_rolemapping
     - keycloak_userprofile

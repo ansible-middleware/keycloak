@@ -26,6 +26,28 @@ jobs:
           incremental_files_only: false
           use_cspell_files: true
 
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          path: ansible_collections/middleware_automation/keycloak
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install ansible-core pytest
+
+      - name: Run unit tests
+        working-directory: ansible_collections/middleware_automation/keycloak
+        run: pytest -v tests/unit
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+
   ci:
     uses: ansible-middleware/github-actions/.github/workflows/ci.yml@rootperm
     secrets: inherit

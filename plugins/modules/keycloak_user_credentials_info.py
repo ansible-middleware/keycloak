@@ -35,12 +35,14 @@ options:
     type: str
     description:
       - Username of the user whose credentials should be retrieved.
-      - Exactly one of O(username) and O(user_id) is required.
-  user_id:
+      - Exactly one of O(username) and O(id) is required.
+  id:
     type: str
     description:
       - ID of the user whose credentials should be retrieved.
-      - Exactly one of O(username) and O(user_id) is required.
+      - Exactly one of O(username) and O(id) is required.
+    aliases:
+      - user_id
 
 extends_documentation_fragment:
   - middleware_automation.keycloak.keycloak
@@ -67,7 +69,7 @@ EXAMPLES = r"""
 - name: Get the credentials of a user by ID using a token
   middleware_automation.keycloak.keycloak_user_credentials_info:
     realm: MyCustomRealm
-    user_id: 1234-5678-90
+    id: 1234-5678-90
     auth_keycloak_url: https://auth.example.com
     token: TOKEN
   delegate_to: localhost
@@ -103,7 +105,7 @@ def main():
     meta_args = dict(
         realm=dict(type="str", default="master"),
         username=dict(type="str"),
-        user_id=dict(type="str"),
+        id=dict(type="str", aliases=["user_id"]),
     )
     argument_spec.update(meta_args)
     # "username" is an alias of auth_username by default and would clash with the username option
@@ -115,10 +117,10 @@ def main():
         required_one_of=(
             [
                 ["token", "auth_realm", "auth_username", "auth_password", "auth_client_id", "auth_client_secret"],
-                ["username", "user_id"],
+                ["username", "id"],
             ]
         ),
-        mutually_exclusive=[["username", "user_id"]],
+        mutually_exclusive=[["username", "id"]],
         required_together=([["auth_username", "auth_password"]]),
         required_by={"refresh_token": "auth_realm"},
     )
@@ -134,15 +136,15 @@ def main():
 
     realm = module.params.get("realm")
     username = module.params.get("username")
-    user_id = module.params.get("user_id")
+    uid = module.params.get("id")
 
-    if user_id is None:
+    if uid is None:
         user = kc.get_user_by_username(username=username, realm=realm)
         if user is None:
             module.fail_json(msg=f"User {username} not found in realm {realm}")
-        user_id = user["id"]
+        uid = user["id"]
 
-    result["credentials"] = kc.get_user_credentials(user_id=user_id, realm=realm)
+    result["credentials"] = kc.get_user_credentials(uid=uid, realm=realm)
     module.exit_json(**result)
 
 

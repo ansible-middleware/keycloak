@@ -24,7 +24,7 @@
 - name: Get credentials by user id
   middleware_automation.keycloak.keycloak_user_credentials_info:
     realm: "{{ ephemeral_realm }}"
-    user_id: "{{ cred_users.results[0].end_state.id }}"
+    id: "{{ cred_users.results[0].end_state.id }}"
   register: cred_by_id
 
 - name: Get credentials of user without credentials

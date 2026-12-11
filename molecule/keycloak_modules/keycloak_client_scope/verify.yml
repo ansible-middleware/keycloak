@@ -1,4 +1,25 @@
 ---
+- name: Preview new scope with a protocol mapper
+  middleware_automation.keycloak.keycloak_client_scope:
+    realm: "{{ target_realm }}"
+    name: molecule-client-scope-diff-preview
+    protocol_mappers:
+      - name: preview-mapper
+        protocolMapper: oidc-usermodel-attribute-mapper
+        config:
+          user.attribute: email
+          claim.name: email
+  check_mode: true
+  diff: true
+  register: client_scope_create_preview
+
+- name: Assert scope creation diff includes requested mapper
+  ansible.builtin.assert:
+    that:
+      - client_scope_create_preview is changed
+      - client_scope_create_preview.diff.before == ''
+      - client_scope_create_preview.diff.after.protocolMappers[0].name == 'preview-mapper'
+
 - name: Reset protocol mapper test scope
   middleware_automation.keycloak.keycloak_client_scope:
     realm: "{{ target_realm }}"
@@ -54,6 +75,7 @@
           id.token.claim: "true"
           access.token.claim: "true"
           userinfo.token.claim: "true"
+  diff: true
   register: client_scope_mapper_updated
 
 - name: Assert subset behavior updates requested mapper and retains extra mapper
@@ -66,6 +88,14 @@
         (client_scope_mapper_updated.end_state.protocolMappers | map(attribute='name') | list)
       - >-
         (client_scope_mapper_updated.end_state.protocolMappers
+        | selectattr('name', 'equalto', 'molecule-email-mapper') | first).config['claim.name'] == 'emailAddress'
+      - client_scope_mapper_updated.diff.before.protocolMappers | length == 2
+      - client_scope_mapper_updated.diff.after.protocolMappers | length == 2
+      - >-
+        (client_scope_mapper_updated.diff.before.protocolMappers
+        | selectattr('name', 'equalto', 'molecule-email-mapper') | first).config['claim.name'] == 'email'
+      - >-
+        (client_scope_mapper_updated.diff.after.protocolMappers
         | selectattr('name', 'equalto', 'molecule-email-mapper') | first).config['claim.name'] == 'emailAddress'
 
 - name: Reapply same mapper configuration
@@ -90,6 +120,32 @@
     that:
       - client_scope_mapper_idempotent is not changed
 
+- name: Preview combined scope and mapper changes
+  middleware_automation.keycloak.keycloak_client_scope:
+    realm: "{{ target_realm }}"
+    name: "{{ scope }}"
+    description: changed in check mode
+    protocol_mappers_behavior: exact
+    protocol_mappers:
+      - name: preview-mapper
+        protocolMapper: oidc-usermodel-attribute-mapper
+        config:
+          user.attribute: email
+          claim.name: email
+  check_mode: true
+  diff: true
+  register: client_scope_combined_preview
+
+- name: Assert check mode diff includes scope update and mapper additions and removals
+  ansible.builtin.assert:
+    that:
+      - client_scope_combined_preview is changed
+      - client_scope_combined_preview.diff.before.protocolMappers | length == 2
+      - client_scope_combined_preview.diff.after.description == 'changed in check mode'
+      - client_scope_combined_preview.diff.after.protocolMappers | length == 1
+      - client_scope_combined_preview.diff.after.protocolMappers[0].name == 'preview-mapper'
+      - client_scope_combined_preview.end_state.protocolMappers | length == 2
+
 - name: Reconcile exact mapper set
   middleware_automation.keycloak.keycloak_client_scope:
     realm: "{{ target_realm }}"
@@ -106,6 +162,7 @@
           id.token.claim: "true"
           access.token.claim: "true"
           userinfo.token.claim: "true"
+  diff: true
   register: client_scope_mappers_pruned
 
 - name: Assert exact behavior removes unrequested mapper
@@ -114,6 +171,9 @@
       - client_scope_mappers_pruned is changed
       - client_scope_mappers_pruned.end_state.protocolMappers | length == 1
       - client_scope_mappers_pruned.end_state.protocolMappers[0].name == 'molecule-email-mapper'
+      - client_scope_mappers_pruned.diff.before.protocolMappers | length == 2
+      - client_scope_mappers_pruned.diff.after.protocolMappers | length == 1
+      - client_scope_mappers_pruned.diff.after.protocolMappers[0].name == 'molecule-email-mapper'
 
 - name: Remove all protocol mappers with an empty exact list
   middleware_automation.keycloak.keycloak_client_scope:
@@ -121,6 +181,7 @@
     name: "{{ scope }}"
     protocol_mappers_behavior: exact
     protocol_mappers: []
+  diff: true
   register: client_scope_mappers_removed
 
 - name: Assert exact empty list removes all protocol mappers
@@ -128,6 +189,8 @@
     that:
       - client_scope_mappers_removed is changed
       - client_scope_mappers_removed.end_state.protocolMappers | default([]) | length == 0
+      - client_scope_mappers_removed.diff.before.protocolMappers | length == 1
+      - client_scope_mappers_removed.diff.after.protocolMappers | length == 0
 
 - name: Reapply empty exact mapper list
   middleware_automation.keycloak.keycloak_client_scope:

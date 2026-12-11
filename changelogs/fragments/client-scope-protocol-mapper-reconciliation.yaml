@@ -1,2 +1,3 @@
 minor_changes:
   - keycloak_client_scope - add subset/exact protocol mapper reconciliation, including updates and removals.
+  - keycloak_client_scope - report protocol mapper additions, updates, and removals in diff mode.

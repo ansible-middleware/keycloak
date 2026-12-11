@@ -32,6 +32,8 @@ attributes:
         support: full
     diff_mode:
         support: full
+        details:
+            - Reports requested client scope and protocol mapper changes, including in check mode.
 
 options:
     state:
@@ -118,6 +120,7 @@ options:
             - >-
               O(exact) makes the scope's protocol mappers match the requested list, adding, updating, and removing
               as needed.
+            - In O(exact) mode, an empty or omitted O(protocol_mappers) list removes all existing mappers.
         choices:
             - subset
             - exact
@@ -198,6 +201,8 @@ end_state:
         "description": "A custom scope"
     }
 '''
+
+import copy
 
 from ansible_collections.middleware_automation.keycloak.plugins.module_utils.identity.keycloak.keycloak import KeycloakAPI, \
     keycloak_argument_spec, get_token, KeycloakError
@@ -285,7 +290,10 @@ def main():
     if not before_scope:
         result['changed'] = True
         if module._diff:
-            result['diff'] = dict(before='', after=scope_rep)
+            desired_scope = copy.deepcopy(scope_rep)
+            if protocol_mappers:
+                desired_scope['protocolMappers'] = copy.deepcopy(protocol_mappers)
+            result['diff'] = dict(before='', after=desired_scope)
         if module.check_mode:
             module.exit_json(**result)
 
@@ -317,19 +325,26 @@ def main():
         if attributes and attributes != before_scope.get('attributes', {}):
             changed = True
 
+        if module._diff:
+            desired_scope = copy.deepcopy(before_scope)
+            if changed:
+                desired_scope.update(copy.deepcopy(scope_rep))
+
         if changed:
             result['changed'] = True
             scope_rep['id'] = before_scope['id']
-            if module._diff:
-                result['diff'] = dict(before=before_scope, after=scope_rep)
-            if module.check_mode:
-                module.exit_json(**result)
-            kc.update_client_scope(scope_rep, realm=realm)
+            if not module.check_mode:
+                kc.update_client_scope(scope_rep, realm=realm)
 
-        if protocol_mappers or protocol_mappers_behavior == 'exact':
+        if protocol_mappers or protocol_mappers_behavior == 'exact' or module._diff:
             existing_mappers = kc.get_client_scope_protocolmappers(before_scope['id'], realm=realm)
             existing_mappers_by_name = {mapper['name']: mapper for mapper in existing_mappers}
             desired_mapper_names = {mapper['name'] for mapper in protocol_mappers}
+            if module._diff:
+                before_scope = copy.deepcopy(before_scope)
+                before_scope['protocolMappers'] = copy.deepcopy(existing_mappers)
+                desired_scope['protocolMappers'] = copy.deepcopy(existing_mappers)
+                desired_mappers_by_name = {mapper['name']: mapper for mapper in desired_scope['protocolMappers']}
 
             for mapper in protocol_mappers:
                 mapper_rep = {
@@ -342,6 +357,8 @@ def main():
 
                 if existing_mapper is None:
                     result['changed'] = True
+                    if module._diff:
+                        desired_scope['protocolMappers'].append(copy.deepcopy(mapper_rep))
                     if not module.check_mode:
                         kc.create_client_scope_protocolmapper(before_scope['id'], mapper_rep, realm=realm)
                 elif any(
@@ -349,6 +366,8 @@ def main():
                     for key in ('protocol', 'protocolMapper', 'config')
                 ):
                     result['changed'] = True
+                    if module._diff:
+                        desired_mappers_by_name[mapper['name']].update(copy.deepcopy(mapper_rep))
                     if not module.check_mode:
                         mapper_rep['id'] = existing_mapper['id']
                         kc.update_client_scope_protocolmappers(before_scope['id'], mapper_rep, realm=realm)
@@ -361,6 +380,13 @@ def main():
                             kc.delete_client_scope_protocolmapper(
                                 before_scope['id'], existing_mapper['id'], realm=realm
                             )
+                if module._diff:
+                    desired_scope['protocolMappers'] = [
+                        mapper for mapper in desired_scope['protocolMappers'] if mapper['name'] in desired_mapper_names
+                    ]
+
+        if module._diff and result['changed']:
+            result['diff'] = dict(before=before_scope, after=desired_scope)
 
         after_scope = kc.get_client_scope_by_name(name, realm=realm)
         result['end_state'] = after_scope

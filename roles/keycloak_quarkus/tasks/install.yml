@@ -59,8 +59,11 @@
   become: "{{ keycloak_quarkus_install_require_privilege_escalation | default(true) }}"
   ansible.builtin.file:
     state: directory
-    recurse: true
-    path: /etc/ansible/facts.d
+    path: "{{ item }}"
+    mode: '0755'
+  loop:
+    - /etc/ansible
+    - /etc/ansible/facts.d
 
 ## check remote archive
 - name: Set download archive path

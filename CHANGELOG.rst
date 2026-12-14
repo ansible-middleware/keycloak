@@ -6,6 +6,14 @@ middleware\_automation.keycloak Release Notes
 
 This changelog describes changes after version 0.2.6.
 
+v3.2.0
+======
+
+New Modules
+-----------
+
+- middleware_automation.keycloak.keycloak_user_credentials_info - Retrieve the credentials of a Keycloak user using the Keycloak API
+
 v3.1.3
 ======
 

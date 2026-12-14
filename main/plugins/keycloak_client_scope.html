@@ -369,7 +369,7 @@ To check whether it is installed, run <code class="code docutils literal notrans
   <td><div class="ansible-option-cell">
     <p>A list of protocol mappers to associate with the client scope.</p>
     <p>Each mapper is a dict with the keys <code class='docutils literal notranslate'>name</code>, <code class='docutils literal notranslate'>protocol</code>, <code class='docutils literal notranslate'>protocolMapper</code>, and <code class='docutils literal notranslate'>config</code>.</p>
-    <p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-value literal notranslate ansible-option-default">[]</code></p>
+    <p>See <code class="ansible-option literal notranslate"><strong><a class="reference internal" href="#parameter-protocol_mappers_behavior"><span class="std std-ref"><span class="pre">protocol_mappers_behavior</span></span></a></strong></code> for how this behaves when updating an existing client scope.</p>
   </div></td>
 </tr>
 <tr class="row-odd">
@@ -438,6 +438,30 @@ To check whether it is installed, run <code class="code docutils literal notrans
 
 <tr class="row-odd">
   <td><div class="ansible-option-cell">
+    <div class="ansibleOptionAnchor" id="parameter-protocol_mappers_behavior"></div>
+    <div class="ansibleOptionAnchor" id="parameter-protocolMappersBehavior"></div>
+    <p class="ansible-option-title"><strong>protocol_mappers_behavior</strong></p>
+    <a class="ansibleOptionLink" href="#parameter-protocol_mappers_behavior" title="Permalink to this option"></a>
+    <p class="ansible-option-type-line"><span class="ansible-option-aliases">aliases: protocolMappersBehavior</span></p>
+    <p class="ansible-option-type-line">
+      <span class="ansible-option-type">string</span>
+    </p>
+    <p><em class="ansible-option-versionadded">added in middleware_automation.keycloak 3.2.0</em></p>
+  </div></td>
+  <td><div class="ansible-option-cell">
+    <p>Determine how <code class="ansible-option literal notranslate"><strong><a class="reference internal" href="#parameter-protocol_mappers"><span class="std std-ref"><span class="pre">protocol_mappers</span></span></a></strong></code> behave when updating an existing client scope.</p>
+    <p><code class="ansible-value literal notranslate">subset</code> adds missing protocol mappers and updates existing ones, but does not remove any additional mappers.</p>
+    <p><code class="ansible-value literal notranslate">exact</code> makes the protocol mappers exactly as specified, adding, updating, and removing mappers as needed. <code class="ansible-option literal notranslate"><strong><a class="reference internal" href="#parameter-protocol_mappers"><span class="std std-ref"><span class="pre">protocol_mappers</span></span></a></strong></code> is required when using <code class="ansible-value literal notranslate">exact</code>. Passing an empty list with <code class="ansible-value literal notranslate">exact</code> removes every protocol mapper from the client scope.</p>
+    <p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+    <ul class="simple">
+      <li><p><code class="ansible-value literal notranslate ansible-option-default-bold"><strong>&#34;subset&#34;</strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+      <li><p><code class="ansible-value literal notranslate ansible-option-choices-entry">&#34;exact&#34;</code></p></li>
+    </ul>
+
+  </div></td>
+</tr>
+<tr class="row-even">
+  <td><div class="ansible-option-cell">
     <div class="ansibleOptionAnchor" id="parameter-realm"></div>
     <p class="ansible-option-title"><strong>realm</strong></p>
     <a class="ansibleOptionLink" href="#parameter-realm" title="Permalink to this option"></a>
@@ -450,7 +474,7 @@ To check whether it is installed, run <code class="code docutils literal notrans
     <p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-value literal notranslate ansible-option-default">&#34;master&#34;</code></p>
   </div></td>
 </tr>
-<tr class="row-even">
+<tr class="row-odd">
   <td><div class="ansible-option-cell">
     <div class="ansibleOptionAnchor" id="parameter-refresh_token"></div>
     <p class="ansible-option-title"><strong>refresh_token</strong></p>
@@ -463,7 +487,7 @@ To check whether it is installed, run <code class="code docutils literal notrans
     <p>Authentication refresh token for Keycloak API.</p>
   </div></td>
 </tr>
-<tr class="row-odd">
+<tr class="row-even">
   <td><div class="ansible-option-cell">
     <div class="ansibleOptionAnchor" id="parameter-state"></div>
     <p class="ansible-option-title"><strong>state</strong></p>
@@ -484,7 +508,7 @@ To check whether it is installed, run <code class="code docutils literal notrans
 
   </div></td>
 </tr>
-<tr class="row-even">
+<tr class="row-odd">
   <td><div class="ansible-option-cell">
     <div class="ansibleOptionAnchor" id="parameter-token"></div>
     <p class="ansible-option-title"><strong>token</strong></p>
@@ -497,7 +521,7 @@ To check whether it is installed, run <code class="code docutils literal notrans
     <p>Authentication token for Keycloak API.</p>
   </div></td>
 </tr>
-<tr class="row-odd">
+<tr class="row-even">
   <td><div class="ansible-option-cell">
     <div class="ansibleOptionAnchor" id="parameter-use_netrc"></div>
     <p class="ansible-option-title"><strong>use_netrc</strong></p>
@@ -517,7 +541,7 @@ To check whether it is installed, run <code class="code docutils literal notrans
 
   </div></td>
 </tr>
-<tr class="row-even">
+<tr class="row-odd">
   <td><div class="ansible-option-cell">
     <div class="ansibleOptionAnchor" id="parameter-validate_certs"></div>
     <p class="ansible-option-title"><strong>validate_certs</strong></p>
@@ -587,6 +611,29 @@ To check whether it is installed, run <code class="code docutils literal notrans
 <span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-client-scope</span>
 <span class="w">    </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"A</span><span class="nv"> </span><span class="s">custom</span><span class="nv"> </span><span class="s">client</span><span class="nv"> </span><span class="s">scope"</span>
 <span class="w">    </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openid-connect</span>
+<span class="w">    </span><span class="nt">protocol_mappers</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">email</span>
+<span class="w">        </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openid-connect</span>
+<span class="w">        </span><span class="nt">protocolMapper</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">oidc-usermodel-attribute-mapper</span>
+<span class="w">        </span><span class="nt">config</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">user.attribute</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">email</span>
+<span class="w">          </span><span class="nt">claim.name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">email</span>
+<span class="w">          </span><span class="nt">jsonType.label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">String</span>
+<span class="w">          </span><span class="nt">id.token.claim</span><span class="p">:</span><span class="w"> </span><span class="s">"true"</span>
+<span class="w">          </span><span class="nt">access.token.claim</span><span class="p">:</span><span class="w"> </span><span class="s">"true"</span>
+<span class="w">          </span><span class="nt">userinfo.token.claim</span><span class="p">:</span><span class="w"> </span><span class="s">"true"</span>
+<span class="w">    </span><span class="nt">state</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">present</span>
+<span class="w">  </span><span class="nt">delegate_to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">localhost</span>
+
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Replace protocol mappers exactly as specified</span>
+<span class="w">  </span><span class="nt">middleware_automation.keycloak.keycloak_client_scope</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">auth_keycloak_url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http://localhost:8080</span>
+<span class="w">    </span><span class="nt">auth_realm</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">master</span>
+<span class="w">    </span><span class="nt">auth_username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">admin</span>
+<span class="w">    </span><span class="nt">auth_password</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">password</span>
+<span class="w">    </span><span class="nt">realm</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">TestRealm</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-client-scope</span>
+<span class="w">    </span><span class="nt">protocol_mappers_behavior</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">exact</span>
 <span class="w">    </span><span class="nt">protocol_mappers</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">email</span>
 <span class="w">        </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openid-connect</span>

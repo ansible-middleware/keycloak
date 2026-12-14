@@ -1,0 +1,124 @@
+---
+# Protocol mapper create/update and protocol_mappers_behavior=exact deletion.
+
+- name: keycloak_client_scope - create scope with two protocol mappers
+  middleware_automation.keycloak.keycloak_client_scope:
+    realm: "{{ target_realm }}"
+    name: molecule-scope-mappers
+    description: Molecule protocol mapper scope
+    protocol: openid-connect
+    protocol_mappers:
+      - name: email
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-property-mapper
+        config:
+          user.attribute: email
+          claim.name: email
+          jsonType.label: String
+          id.token.claim: "true"
+          access.token.claim: "true"
+          userinfo.token.claim: "true"
+      - name: username
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-property-mapper
+        config:
+          user.attribute: username
+          claim.name: preferred_username
+          jsonType.label: String
+          id.token.claim: "true"
+          access.token.claim: "true"
+          userinfo.token.claim: "true"
+    state: present
+  register: create_scope_with_mappers
+
+- name: Assert client scope with mappers was created
+  ansible.builtin.assert:
+    that:
+      - create_scope_with_mappers is changed
+      - create_scope_with_mappers.end_state.protocolMappers | length == 2
+
+- name: keycloak_client_scope - subset keeps extra mapper
+  middleware_automation.keycloak.keycloak_client_scope:
+    realm: "{{ target_realm }}"
+    name: molecule-scope-mappers
+    protocol_mappers_behavior: subset
+    protocol_mappers:
+      - name: email
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-property-mapper
+        config:
+          user.attribute: email
+          claim.name: email
+          jsonType.label: String
+          id.token.claim: "true"
+          access.token.claim: "false"
+          userinfo.token.claim: "true"
+    state: present
+  register: subset_update_scope_mappers
+
+- name: Assert subset updated email and kept username
+  ansible.builtin.assert:
+    that:
+      - subset_update_scope_mappers is changed
+      - subset_update_scope_mappers.end_state.protocolMappers | length == 2
+      - >-
+          (subset_update_scope_mappers.end_state.protocolMappers
+          | selectattr('name', 'equalto', 'email')
+          | map(attribute='config')
+          | first)['access.token.claim'] | string == 'false'
+
+- name: keycloak_client_scope - exact removes unspecified mapper
+  middleware_automation.keycloak.keycloak_client_scope:
+    realm: "{{ target_realm }}"
+    name: molecule-scope-mappers
+    protocol_mappers_behavior: exact
+    protocol_mappers:
+      - name: email
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-property-mapper
+        config:
+          user.attribute: email
+          claim.name: email
+          jsonType.label: String
+          id.token.claim: "true"
+          access.token.claim: "false"
+          userinfo.token.claim: "true"
+    state: present
+  register: exact_update_scope_mappers
+
+- name: Assert exact removed username mapper
+  ansible.builtin.assert:
+    that:
+      - exact_update_scope_mappers is changed
+      - exact_update_scope_mappers.end_state.protocolMappers | length == 1
+      - exact_update_scope_mappers.end_state.protocolMappers[0].name == 'email'
+
+- name: keycloak_client_scope - exact is idempotent
+  middleware_automation.keycloak.keycloak_client_scope:
+    realm: "{{ target_realm }}"
+    name: molecule-scope-mappers
+    protocol_mappers_behavior: exact
+    protocol_mappers:
+      - name: email
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-property-mapper
+        config:
+          user.attribute: email
+          claim.name: email
+          jsonType.label: String
+          id.token.claim: "true"
+          access.token.claim: "false"
+          userinfo.token.claim: "true"
+    state: present
+  register: exact_idempotent_scope_mappers
+
+- name: Assert exact mapper sync is idempotent
+  ansible.builtin.assert:
+    that:
+      - exact_idempotent_scope_mappers is not changed
+
+- name: keycloak_client_scope - remove mapper test scope
+  middleware_automation.keycloak.keycloak_client_scope:
+    realm: "{{ target_realm }}"
+    name: molecule-scope-mappers
+    state: absent

@@ -1012,3 +1012,10 @@ releases:
     release_date: '2026-10-09'
   3.1.3:
     release_date: '2026-11-23'
+  3.2.0:
+    modules:
+    - description: Retrieve the credentials of a Keycloak user using the Keycloak
+        API
+      name: keycloak_user_credentials_info
+      namespace: ''
+    release_date: '2026-12-14'

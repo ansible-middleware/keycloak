@@ -94,7 +94,7 @@
     path: "{{ keycloak.log.file | dirname }}"
     owner: "{{ keycloak.service_user }}"
     group: "{{ keycloak.service_group }}"
-    mode: '0775'
+    mode: '0750'
   become: "{{ keycloak_quarkus_require_privilege_escalation | default(true) }}"
 
 - name: Ensure tmp-directory exists

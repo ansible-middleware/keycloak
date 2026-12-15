@@ -13,17 +13,20 @@
     set -o pipefail  # do not hide errors within pipes
     set -o errexit   # abort on nonzero exit status
 
-    echo dummy | keytool -noprompt -importpass -alias dummy -keystore {{ keycloak_quarkus_config_key_store_file | quote }} -storepass {{ keycloak_quarkus_config_key_store_password | quote }} -storetype PKCS12
-    keytool -delete -alias dummy -keystore {{ keycloak_quarkus_config_key_store_file | quote }} -storepass {{ keycloak_quarkus_config_key_store_password | quote }}
+    echo dummy | keytool -noprompt -importpass -alias dummy -keystore {{ keycloak_quarkus_config_key_store_file | quote }} -storepass:env KC_CONFIG_STORE_PASS -storetype PKCS12
+    keytool -delete -alias dummy -keystore {{ keycloak_quarkus_config_key_store_file | quote }} -storepass:env KC_CONFIG_STORE_PASS
   args:
     creates: "{{ keycloak_quarkus_config_key_store_file }}"
+  environment:
+    KC_CONFIG_STORE_PASS: "{{ keycloak_quarkus_config_key_store_password }}"
+  no_log: true
 
 - name: "Set configuration key store using keytool"
   ansible.builtin.shell: | # noqa blocked_modules shell is necessary here
     set -o nounset   # abort on unbound variable
     set -o pipefail  # do not hide errors within pipes
 
-    keytool -list -alias {{ item.key | quote }} -keystore {{ keycloak_quarkus_config_key_store_file | quote }} -storepass {{ keycloak_quarkus_config_key_store_password | quote }}
+    keytool -list -alias {{ item.key | quote }} -keystore {{ keycloak_quarkus_config_key_store_file | quote }} -storepass:env KC_CONFIG_STORE_PASS
     retVal=$?
 
     set -o errexit   # abort on nonzero exit status
@@ -32,11 +35,13 @@
       # value is already in keystore, but keytool has no replace function: delete and re-create instead
       # note that we can not read whether the value has changed either[^1], so we need to override it
       # [^1]: https://stackoverflow.com/a/37491400
-      keytool -delete -alias {{ item.key | quote }} -keystore {{ keycloak_quarkus_config_key_store_file | quote }} -storepass {{ keycloak_quarkus_config_key_store_password | quote }}
+      keytool -delete -alias {{ item.key | quote }} -keystore {{ keycloak_quarkus_config_key_store_file | quote }} -storepass:env KC_CONFIG_STORE_PASS
     fi
 
-    echo {{ item.value | quote }} | keytool -noprompt -importpass -alias {{ item.key | quote }} -keystore {{ keycloak_quarkus_config_key_store_file | quote }} -storepass {{ keycloak_quarkus_config_key_store_password | quote }} -storetype PKCS12
+    echo {{ item.value | quote }} | keytool -noprompt -importpass -alias {{ item.key | quote }} -keystore {{ keycloak_quarkus_config_key_store_file | quote }} -storepass:env KC_CONFIG_STORE_PASS -storetype PKCS12
   loop: "{{ keycloak_quarkus_store_items }}"
+  environment:
+    KC_CONFIG_STORE_PASS: "{{ keycloak_quarkus_config_key_store_password }}"
   no_log: true
   become: "{{ keycloak_quarkus_config_store_require_privilege_escalation | default(true) }}"
   changed_when: true

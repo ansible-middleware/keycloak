@@ -140,8 +140,9 @@
   run_once: true
   changed_when: keycloak_quarkus_show_deprecation_warnings
   ansible.builtin.set_fact:
-    keycloak_quarkus_bootstrap_admin_user: "{{ keycloak_quarkus_admin_pass }}"
+    keycloak_quarkus_bootstrap_admin_password: "{{ keycloak_quarkus_admin_pass }}"
     keycloak_quarkus_deprecated_variable: "keycloak_quarkus_admin_pass" # read in deprecation handler
+  no_log: true
   notify:
     - print deprecation warning
 

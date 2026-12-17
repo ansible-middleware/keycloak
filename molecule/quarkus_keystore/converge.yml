@@ -1,0 +1,27 @@
+---
+- name: Converge
+  hosts: all
+  vars_files:
+    - ../group_vars/all/vars.yml
+  vars:
+    keycloak_quarkus_show_deprecation_warnings: false
+    keycloak_quarkus_bootstrap_admin_password: "remembertochangeme"
+    keycloak_quarkus_bootstrap_admin_user: "remembertochangeme"
+    keycloak_quarkus_hostname: https://instance:8443
+    keycloak_quarkus_https_key_store_enabled: true
+    # legacy names, mapped to keycloak_quarkus_https_key_store_* by tasks/deprecations.yml
+    keycloak_quarkus_key_store_file: /opt/keystores/key_store.p12
+    keycloak_quarkus_key_store_password: "keystorepassword"
+    keycloak_quarkus_https_trust_store_enabled: true
+    keycloak_quarkus_https_trust_store_file: /opt/keystores/trust_store.p12
+    keycloak_quarkus_https_trust_store_password: "truststorepassword"
+    # optional client certs: makes Keycloak advertise the trust store CAs, checked in verify
+    keycloak_quarkus_additional_env_vars:
+      - key: KC_HTTPS_CLIENT_AUTH
+        value: request
+    keycloak_quarkus_systemd_wait_for_port: true
+    keycloak_quarkus_systemd_wait_for_timeout: 60
+    keycloak_quarkus_systemd_wait_for_delay: 2
+    keycloak_quarkus_restart_health_check: false # management interface serves the self-signed cert
+  roles:
+    - role: keycloak_quarkus

@@ -1,0 +1,62 @@
+---
+- name: Prepare
+  hosts: all
+  vars_files:
+    - ../group_vars/all/vars.yml
+  vars:
+    keystore_dir: /opt/keystores
+  tasks:
+    - name: "Run preparation common to all scenario"
+      ansible.builtin.include_tasks: ../prepare.yml
+
+    - name: Install a JDK for keytool and openssl for verify
+      become: "{{ molecule_prepare_require_privilege_escalation | default(true) }}"
+      ansible.builtin.package:
+        name:
+          - java-21-openjdk-headless
+          - openssl
+        state: present
+
+    - name: Create keystore directory
+      become: "{{ molecule_prepare_require_privilege_escalation | default(true) }}"
+      ansible.builtin.file:
+        path: "{{ keystore_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Generate HTTPS key store with a self-signed server certificate
+      become: "{{ molecule_prepare_require_privilege_escalation | default(true) }}"
+      ansible.builtin.command:
+        cmd: >-
+          keytool -genkeypair -alias server -keyalg RSA -keysize 2048 -validity 365
+          -dname CN=instance -ext SAN=dns:instance,dns:localhost
+          -storetype PKCS12 -keystore {{ keystore_dir }}/key_store.p12 -storepass keystorepassword
+        creates: "{{ keystore_dir }}/key_store.p12"
+
+    - name: Export server certificate
+      become: "{{ molecule_prepare_require_privilege_escalation | default(true) }}"
+      ansible.builtin.command:
+        cmd: >-
+          keytool -exportcert -rfc -alias server
+          -keystore {{ keystore_dir }}/key_store.p12 -storepass keystorepassword
+          -file {{ keystore_dir }}/server.crt
+        creates: "{{ keystore_dir }}/server.crt"
+
+    - name: Generate HTTPS trust store containing the server certificate
+      become: "{{ molecule_prepare_require_privilege_escalation | default(true) }}"
+      ansible.builtin.command:
+        cmd: >-
+          keytool -importcert -noprompt -alias server -file {{ keystore_dir }}/server.crt
+          -storetype PKCS12 -keystore {{ keystore_dir }}/trust_store.p12 -storepass truststorepassword
+        creates: "{{ keystore_dir }}/trust_store.p12"
+
+    # test only: the keycloak service user does not exist yet at prepare time, so no chown
+    - name: Make stores readable by the keycloak service user
+      become: "{{ molecule_prepare_require_privilege_escalation | default(true) }}"
+      ansible.builtin.file:
+        path: "{{ keystore_dir }}/{{ item }}"
+        mode: '0644'
+      loop:
+        - key_store.p12
+        - trust_store.p12
+        - server.crt

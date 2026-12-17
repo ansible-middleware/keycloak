@@ -1,0 +1,61 @@
+---
+- name: Verify
+  hosts: all
+  tasks:
+    - name: Populate service facts
+      ansible.builtin.service_facts:
+
+    - name: Check if keycloak service started
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services["keycloak.service"]["state"] == "running"
+          - ansible_facts.services["keycloak.service"]["status"] == "enabled"
+
+    - name: Read keycloak.conf
+      become: "{{ molecule_prepare_require_privilege_escalation | default(true) }}"
+      ansible.builtin.shell: cat /opt/keycloak/keycloak-*/conf/keycloak.conf
+      changed_when: false
+      register: keycloak_conf
+
+    - name: Verify key store (via legacy variable names) and trust store in keycloak.conf
+      ansible.builtin.assert:
+        that:
+          - "'https-key-store-file=/opt/keystores/key_store.p12' in keycloak_conf_lines"
+          - "'https-key-store-password=keystorepassword' in keycloak_conf_lines"
+          - "'https-trust-store-file=/opt/keystores/trust_store.p12' in keycloak_conf_lines"
+          - "'https-trust-store-password=truststorepassword' in keycloak_conf_lines"
+          - keycloak_conf_lines | select('match', 'https-certificate-') | list | length == 0
+        fail_msg: "keycloak.conf HTTPS store settings do not match: {{ keycloak_conf_lines | select('match', 'https-') | list }}"
+      vars:
+        keycloak_conf_lines: "{{ keycloak_conf.stdout_lines }}"
+
+    - name: Fetch openid config over HTTPS, trusting only the key store certificate
+      ansible.builtin.uri:
+        url: https://instance:8443/realms/master/.well-known/openid-configuration
+        ca_path: /opt/keystores/server.crt
+        validate_certs: true
+      register: openid_config
+      until: openid_config.status == 200
+      retries: 5
+      delay: 5
+
+    - name: Verify the HTTPS endpoint answers with the configured hostname
+      ansible.builtin.assert:
+        that:
+          - openid_config.json['issuer'] == 'https://instance:8443/realms/master'
+
+    - name: Read the CA names Keycloak accepts for client certificates
+      ansible.builtin.shell: |
+        set -o pipefail
+        openssl s_client -connect localhost:8443 -servername instance </dev/null 2>/dev/null \
+          | sed -n '/Acceptable client certificate CA names/,/^[A-Z][a-z]* .*:/p'
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: client_ca_names
+
+    - name: Verify Keycloak loaded the trust store (its certificate is an accepted client CA)
+      ansible.builtin.assert:
+        that:
+          - client_ca_names.stdout is search('CN\s*=\s*instance')
+        fail_msg: "Trust store CA not advertised: {{ client_ca_names.stdout_lines }}"

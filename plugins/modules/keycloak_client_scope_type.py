@@ -46,12 +46,14 @@ options:
   default_client_scopes:
     description:
       - Client scopes that should be of type default.
+      - If not set, the default client scopes are not changed, except for those that get the type optional.
     type: list
     elements: str
 
   optional_client_scopes:
     description:
       - Client scopes that should be of type optional.
+      - If not set, the optional client scopes are not changed, except for those that get the type default.
     type: list
     elements: str
 
@@ -200,6 +202,14 @@ def client_scopes_to_delete(existing, proposed):
     return to_delete
 
 
+def client_scopes_in_both(existing, proposed_other):
+    """
+    Returns the existing client scopes that are proposed for the other type. A client scope can only have one type.
+    """
+    proposed_client_scope_ids = extract_field(proposed_other, "id")
+    return [client_scope for client_scope in existing if client_scope["id"] in proposed_client_scope_ids]
+
+
 def extract_field(dictionary, field="name"):
     return [cs[field] for cs in dictionary]
 
@@ -276,8 +286,24 @@ def main():
     default_client_scopes_add = client_scopes_to_add(default_client_scopes_existing, default_client_scopes_real)
     optional_client_scopes_add = client_scopes_to_add(optional_client_scopes_existing, optional_client_scopes_real)
 
-    default_client_scopes_delete = client_scopes_to_delete(default_client_scopes_existing, default_client_scopes_real)
-    optional_client_scopes_delete = client_scopes_to_delete(optional_client_scopes_existing, optional_client_scopes_real)
+    # A list that is not set must not change, except for client scopes that get the other type
+    if default_client_scopes is None:
+        default_client_scopes_delete = client_scopes_in_both(
+            default_client_scopes_existing, optional_client_scopes_real
+        )
+    else:
+        default_client_scopes_delete = client_scopes_to_delete(
+            default_client_scopes_existing, default_client_scopes_real
+        )
+
+    if optional_client_scopes is None:
+        optional_client_scopes_delete = client_scopes_in_both(
+            optional_client_scopes_existing, default_client_scopes_real
+        )
+    else:
+        optional_client_scopes_delete = client_scopes_to_delete(
+            optional_client_scopes_existing, optional_client_scopes_real
+        )
 
     result["changed"] = any(
         len(x) > 0
